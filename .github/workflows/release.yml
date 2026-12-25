@@ -51,6 +51,12 @@ jobs:
           go mod verify
           go test ./...
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          go install github.com/tc-hib/go-winres@v0.3.3
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Push-Location cmd/proxymanager
+          go-winres make --in winres/winres.json --arch amd64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Pop-Location
           go build -trimpath -tags desktop,production,wv2runtime.error -ldflags "-s -w -H=windowsgui -X main.version=$ver -X main.commit=$sha" -o "$dist\ProxyManager.exe" ./cmd/proxymanager
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           go build -trimpath -tags desktop,production,wv2runtime.error -ldflags "-s -w -X main.version=$ver -X main.commit=$sha" -o "$dist\proxymanager-cli.exe" ./cmd/proxymanager-cli

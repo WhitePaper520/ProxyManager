@@ -2,7 +2,7 @@
 
 本项目遵循 [Semantic Versioning 2.0.0](https://semver.org/lang/zh-CN/)。
 
-## [v0.1.0-beta.4] - 2026-12-25
+## [v0.1.0-beta.5] - 2026-12-25
 
 深度内存优化与极致轻量化。
 
