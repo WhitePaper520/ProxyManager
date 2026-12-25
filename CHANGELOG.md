@@ -2,6 +2,15 @@
 
 本项目遵循 [Semantic Versioning 2.0.0](https://semver.org/lang/zh-CN/)。
 
+## [v0.1.0-beta.2] - 2026-12-25
+
+深度内存优化与极致轻量化。
+
+### 优化
+- **移除 SQLite / wazero WASM 依赖**：存储层改为原子写入的本地 JSON 文件（`catalog.json`），彻底消除常驻 WebAssembly 虚拟机内存开销（Go 主进程大幅瘦身，EXE 体积显著减小）。
+- **Go 运行时内存调优**：启用 `debug.SetGCPercent(30)` 与 `debug.SetMemoryLimit(48MiB)`，启动稳定后及最小化到托盘时自动执行 `FreeOSMemory()` + `SetProcessWorkingSetSize` 归还空闲物理页。
+- **WebView2 内存优化**：禁用独立的 WebView2 GPU 合成进程（`WebviewGpuIsDisabled: true`），并限制 V8 堆上限与后台扩展。
+
 ## [v0.1.0-beta.1] - 2026-12-25
 
 首个公开测试版（Go + Vue 3 + Wails v2 原生桌面架构）。

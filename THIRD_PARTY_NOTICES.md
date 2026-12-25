@@ -6,8 +6,6 @@ ProxyManager 依赖以下开源组件（完整依赖清单见 `src/Go/go.mod` �
 
 - **Wails v2** (`github.com/wailsapp/wails/v2`) — MIT License
 - **golang.org/x/sys** — BSD-3-Clause License
-- **go-sqlite3** (`github.com/ncruces/go-sqlite3`) & **julianday** (`github.com/ncruces/julianday`) — MIT License（内嵌 SQLite 为公共领域）
-- **wazero** (`github.com/tetratelabs/wazero`) — Apache-2.0 License
 - **yaml.v3** (`gopkg.in/yaml.v3`) — MIT / Apache-2.0 License
 
 ## Frontend
@@ -20,7 +18,7 @@ ProxyManager 依赖以下开源组件（完整依赖清单见 `src/Go/go.mod` �
 
 ---
 
-## Go Module License Texts (go-sqlite3 / julianday / wazero / yaml.v3)
+## Go Module License Texts (yaml.v3)
 
 ``text
 github.com/ncruces/go-sqlite3@v0.30.5

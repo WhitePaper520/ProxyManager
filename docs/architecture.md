@@ -23,7 +23,7 @@ ProxyManager 采用纯桌面架构：**Go + Wails v2 + Vue 3 (TypeScript / Naive
 │       │   ├── proxymanager/      # Wails v2 桌面入口、系统托盘、Win32 原生对话框
 │       │   └── proxymanager-cli/  # CLI 工具（接管/还原/离线校验）
 │       └── internal/
-│           ├── core/              # 配置、订阅解析、规则编译、SQLite 资料库、JSON 同步
+│           ├── core/              # 配置、订阅解析、规则编译、`catalog.json` 原子写入资料库、JSON 同步
 │           └── clash/             # Mihomo 命名管道客户端、端口巡检、批量测速、进程枚举、脚本渲染
 └── tests/
     ├── desktop.mjs         # Playwright 离线 UI 回归测试（demo/empty/edit/missing）

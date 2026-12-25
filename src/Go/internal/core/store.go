@@ -1,11 +1,8 @@
 package core
 
 import (
-	"database/sql"
 	"encoding/json"
 	"errors"
-	_ "github.com/ncruces/go-sqlite3/driver"
-	_ "github.com/ncruces/go-sqlite3/embed"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -25,7 +22,8 @@ type Manager struct {
 	mu      sync.Mutex
 	profile Profile
 	cfg     Config
-	db      *sql.DB
+	ready   bool
+	file    string
 	cat     Catalog
 	issue   string
 	pending *Feed
@@ -50,13 +48,36 @@ func Open(p Profile, c Config) *Manager {
 	}
 	return s
 }
+func writeAtomic(file string, data []byte) error {
+	tmp := file + ".tmp"
+	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0600)
+	if err != nil {
+		return err
+	}
+	if _, err = f.Write(data); err != nil {
+		f.Close()
+		_ = os.Remove(tmp)
+		return err
+	}
+	if err = f.Sync(); err != nil {
+		f.Close()
+		_ = os.Remove(tmp)
+		return err
+	}
+	if err = f.Close(); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	if err = os.Rename(tmp, file); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	return nil
+}
 func (s *Manager) Close() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.db != nil {
-		s.db.Close()
-		s.db = nil
-	}
+	s.ready = false
 }
 func (s *Manager) connect(create bool) error {
 	path := s.profile.Root
@@ -77,7 +98,7 @@ func (s *Manager) connect(create bool) error {
 	if e != nil && !os.IsNotExist(e) {
 		return invalidDB
 	}
-	file := filepath.Join(path, "proxy.db")
+	file := filepath.Join(path, "catalog.json")
 	if len(files) == 0 {
 		if !create {
 			return nil
@@ -85,56 +106,31 @@ func (s *Manager) connect(create bool) error {
 		if os.MkdirAll(path, 0700) != nil {
 			return invalidDB
 		}
-		f, e := os.OpenFile(file, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0600)
-		if e != nil {
+		raw, _ := json.Marshal(Catalog{Feeds: []Feed{}, Instances: []json.RawMessage{}})
+		if writeAtomic(file, raw) != nil {
 			return invalidDB
 		}
-		f.Close()
 	} else {
 		if create {
 			return invalidDB
 		}
 		info, e := os.Lstat(file)
-		if e != nil || !info.Mode().IsRegular() || info.Size() < 100 {
+		if e != nil || !info.Mode().IsRegular() || info.Size() < 2 || info.Size() > 8100000 {
 			return invalidDB
 		}
 		for _, entry := range files {
-			if strings.HasPrefix(entry.Name(), "proxy.db") && entry.Type()&os.ModeSymlink != 0 {
+			if strings.HasPrefix(entry.Name(), "catalog.json") && entry.Type()&os.ModeSymlink != 0 {
 				return invalidDB
 			}
 		}
 	}
-	db, e := sql.Open("sqlite3", file)
-	if e != nil {
-		return invalidDB
-	}
-	db.SetMaxOpenConns(1)
-	defer func() {
-		if s.db == nil {
-			db.Close()
-		}
-	}()
-	if create {
-		tx, e := db.Begin()
-		if e != nil {
-			return invalidDB
-		}
-		defer tx.Rollback()
-		if _, e = tx.Exec("CREATE TABLE desktop_v2 (id INTEGER PRIMARY KEY CHECK(id=1),revision INTEGER NOT NULL,body BLOB NOT NULL)"); e != nil {
-			return invalidDB
-		}
-		raw, _ := json.Marshal(Catalog{Feeds: []Feed{}, Instances: []json.RawMessage{}})
-		if _, e = tx.Exec("INSERT INTO desktop_v2 VALUES(1,0,?)", raw); e != nil || tx.Commit() != nil {
-			return invalidDB
-		}
-	}
-	var raw []byte
-	var rev int64
+	raw, e := os.ReadFile(file)
 	var cat Catalog
-	if db.QueryRow("SELECT revision,body FROM desktop_v2 WHERE id=1").Scan(&rev, &raw) != nil || json.Unmarshal(raw, &cat) != nil || cat.Feeds == nil || cat.Revision != rev {
+	if e != nil || json.Unmarshal(raw, &cat) != nil || cat.Feeds == nil {
 		return invalidDB
 	}
-	s.db = db
+	s.file = file
+	s.ready = true
 	s.cat = cat
 	return nil
 }
@@ -145,9 +141,9 @@ func (s *Manager) State() Result {
 	if s.profile.Demo {
 		return state
 	}
-	state["ready"] = s.db != nil
+	state["ready"] = s.ready
 	state["readOnly"] = s.cfg.Security.ReadOnly
-	state["fresh"] = s.db == nil && s.issue == "" && !s.cfg.Security.ReadOnly
+	state["fresh"] = !s.ready && s.issue == "" && !s.cfg.Security.ReadOnly
 	state["error"] = s.issue
 	eff := s.effectiveLocked()
 	state["presets"] = eff.Apps.Presets
@@ -200,12 +196,8 @@ func (s *Manager) save(next Catalog) (Result, error) {
 	if e != nil || len(b) > 8100000-48 {
 		return nil, errors.New("资料库超过可迁移大小限制")
 	}
-	r, e := s.db.Exec("UPDATE desktop_v2 SET body=?,revision=? WHERE id=1 AND revision=?", b, next.Revision, s.cat.Revision)
-	if e != nil {
+	if e := writeAtomic(s.file, b); e != nil {
 		return nil, errors.New("资料库保存失败")
-	}
-	if n, e := r.RowsAffected(); e != nil || n != 1 {
-		return nil, stale
 	}
 	s.cat = next
 	s.token = ""
@@ -222,14 +214,14 @@ func (s *Manager) Command(q Request) (any, error) {
 	if s.cfg.Security.ReadOnly && q.Op != "shared-preview" {
 		return nil, errors.New("资料库为只读")
 	}
-	if q.Op == "initialize" && s.db == nil {
+	if q.Op == "initialize" && !s.ready {
 		if e := s.connect(true); e != nil {
 			s.issue = invalidDB.Error()
 			return nil, e
 		}
 		return Result{"ok": true}, nil
 	}
-	if s.db == nil || q.Revision != s.cat.Revision {
+	if !s.ready || q.Revision != s.cat.Revision {
 		return nil, stale
 	}
 	next := s.cat
@@ -386,7 +378,7 @@ func (s *Manager) valid(q Request) bool {
 func (s *Manager) Export(q Request) ([]byte, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.profile.Demo || s.db == nil || s.cat.Revision != q.Revision {
+	if s.profile.Demo || !s.ready || s.cat.Revision != q.Revision {
 		return nil, stale
 	}
 	if q.Op == "export" {
@@ -411,12 +403,12 @@ func (s *Manager) Export(q Request) ([]byte, error) {
 func (s *Manager) Snapshot() (Catalog, Config, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.cat, s.effectiveLocked(), s.db != nil && !s.profile.Demo && s.issue == ""
+	return s.cat, s.effectiveLocked(), s.ready && !s.profile.Demo && s.issue == ""
 }
 func (s *Manager) ValidateDraft(q Request) (*Preview, Catalog, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.profile.Demo || s.issue != "" || s.db == nil || q.Revision != s.cat.Revision || q.Plan == nil {
+	if s.profile.Demo || s.issue != "" || !s.ready || q.Revision != s.cat.Revision || q.Plan == nil {
 		return nil, s.cat, stale
 	}
 	v, err := s.effectiveLocked().Compile(s.cat, q.Plan)
@@ -428,7 +420,7 @@ func (s *Manager) ValidateDraft(q Request) (*Preview, Catalog, error) {
 func (s *Manager) CommitInstall(rev int64, plan *Plan, inst *Installation) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.profile.Demo || s.issue != "" || s.db == nil || rev != s.cat.Revision {
+	if s.profile.Demo || s.issue != "" || !s.ready || rev != s.cat.Revision {
 		return stale
 	}
 	next := s.cat
@@ -443,7 +435,7 @@ func (s *Manager) CommitInstall(rev int64, plan *Plan, inst *Installation) error
 func (s *Manager) CommitSelect(rev int64, groupName, nodeName string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.profile.Demo || s.issue != "" || s.db == nil || rev != s.cat.Revision || s.cat.Shared == nil {
+	if s.profile.Demo || s.issue != "" || !s.ready || rev != s.cat.Revision || s.cat.Shared == nil {
 		return stale
 	}
 	next := s.cat

@@ -124,7 +124,7 @@ func TestGuardrails(t *testing.T) {
 	if _, e := s.Command(Request{Op: "initialize"}); e == nil {
 		t.Fatal("unknown directory")
 	}
-	if _, e := os.Stat(filepath.Join(p.Root, "proxy.db")); !os.IsNotExist(e) {
+	if _, e := os.Stat(filepath.Join(p.Root, "catalog.json")); !os.IsNotExist(e) {
 		t.Fatal("created db")
 	}
 	for _, raw := range []string{"proxies: [&x {}, *x]", "proxies: []", strings.Repeat("x", c.Feed.MaxBytes+1)} {

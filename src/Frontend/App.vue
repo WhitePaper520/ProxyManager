@@ -548,7 +548,7 @@ async function logout(stop = false) {
         <div class="content-inner">
           <p v-if="desktop && state.ignored?.length">已忽略旧版选项：{{ state.ignored.join("、") }}</p>
           <section v-if="!model">
-            <p v-if="desktop">桌面版使用独立的明文 SQLite 资料库，包含订阅和节点凭据。请保存在本人私有目录。</p>
+            <p v-if="desktop">桌面版使用独立的本机 JSON 资料库（catalog.json），包含订阅和节点凭据。请保存在本人私有目录。</p>
             <h2>
               {{
                 state.fresh ? "建立独立的代理资料库" : "数据未加载，已暂停写入"
@@ -926,7 +926,7 @@ async function logout(stop = false) {
                 <div class="setting-row">
                   <div class="setting-meta">
                     <strong>ProxyManager</strong>
-                    <small>{{ desktop ? `Go + Vue 3 + Wails 桌面版 · v${state.version || "0.1.0-beta.1"}${state.commit && state.commit !== "dev" ? " (" + state.commit + ")" : ""}` : "" }}</small>
+                    <small>{{ desktop ? `Go + Vue 3 + Wails 桌面版 · v${state.version || "0.1.0-beta.2"}${state.commit && state.commit !== "dev" ? " (" + state.commit + ")" : ""}` : "" }}</small>
                   </div>
                   <span class="tag">MIT / 开源许可详见随包文件</span>
                 </div>

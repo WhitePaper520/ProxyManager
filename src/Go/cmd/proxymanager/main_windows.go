@@ -9,10 +9,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -25,7 +28,7 @@ import (
 )
 
 var (
-	version = "0.1.0-beta.1"
+	version = "0.1.0-beta.2"
 	commit  = "dev"
 )
 
@@ -395,7 +398,20 @@ func fail(message string) {
 	os.Exit(1)
 }
 
+var (
+	kernel32Trim              = win.NewLazySystemDLL("kernel32.dll")
+	procSetProcessWorkingSize = kernel32Trim.NewProc("SetProcessWorkingSetSize")
+)
+
+func trimWorkingSet() {
+	runtime.GC()
+	debug.FreeOSMemory()
+	_, _, _ = procSetProcessWorkingSize.Call(uintptr(win.CurrentProcess()), ^uintptr(0), ^uintptr(0))
+}
+
 func main() {
+	debug.SetGCPercent(30)
+	debug.SetMemoryLimit(48 << 20)
 	demo := len(os.Args) == 2 && os.Args[1] == "--demo"
 	if len(os.Args) > 1 && !demo {
 		fail("桌面版仅支持 --demo 参数。")
@@ -471,8 +487,10 @@ func main() {
 				LightModeBorder:            windows.RGB(226, 230, 238),
 				LightModeBorderInactive:    windows.RGB(226, 230, 238),
 			},
-			Messages:            messages,
-			WebviewUserDataPath: filepath.Join(filepath.Dir(profile.Root), "webview", filepath.Base(profile.Root)),
+			Messages:                   messages,
+			WebviewUserDataPath:        filepath.Join(filepath.Dir(profile.Root), "webview", filepath.Base(profile.Root)),
+			WebviewGpuIsDisabled:       true,
+			AdditionalBrowserArguments: "--disable-extensions --disable-background-networking --js-flags=--max-old-space-size=96",
 		},
 		Bind: []any{desktop},
 		OnStartup: func(ctx context.Context) {
@@ -480,10 +498,12 @@ func main() {
 			desktop.manager = core.Open(profile, cfg)
 			close(desktop.initialized)
 			ready <- ctx
+			time.AfterFunc(5*time.Second, trimWorkingSet)
 		},
 		OnBeforeClose: func(ctx context.Context) bool {
 			if !desktop.quitting.Load() && desktop.closeToTray.Load() {
 				runtime.WindowHide(ctx)
+				go trimWorkingSet()
 				return true
 			}
 			return false
