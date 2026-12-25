@@ -926,7 +926,7 @@ async function logout(stop = false) {
                 <div class="setting-row">
                   <div class="setting-meta">
                     <strong>ProxyManager</strong>
-                    <small>{{ desktop ? `Go + Vue 3 + Wails 桌面版 · v${state.version || "0.1.0-beta.2"}${state.commit && state.commit !== "dev" ? " (" + state.commit + ")" : ""}` : "" }}</small>
+                    <small>{{ desktop ? `Go + Vue 3 + Wails 桌面版 · v${state.version || "0.1.0-beta.3"}${state.commit && state.commit !== "dev" ? " (" + state.commit + ")" : ""}` : "" }}</small>
                   </div>
                   <span class="tag">MIT / 开源许可详见随包文件</span>
                 </div>

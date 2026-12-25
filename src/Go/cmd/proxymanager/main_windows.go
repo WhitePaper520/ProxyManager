@@ -9,7 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
+	goruntime "runtime"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -28,7 +28,7 @@ import (
 )
 
 var (
-	version = "0.1.0-beta.2"
+	version = "0.1.0-beta.3"
 	commit  = "dev"
 )
 
@@ -404,7 +404,7 @@ var (
 )
 
 func trimWorkingSet() {
-	runtime.GC()
+	goruntime.GC()
 	debug.FreeOSMemory()
 	_, _, _ = procSetProcessWorkingSize.Call(uintptr(win.CurrentProcess()), ^uintptr(0), ^uintptr(0))
 }
@@ -412,6 +412,7 @@ func trimWorkingSet() {
 func main() {
 	debug.SetGCPercent(30)
 	debug.SetMemoryLimit(48 << 20)
+	_ = os.Setenv("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--disable-extensions --disable-background-networking --js-flags=--max-old-space-size=96")
 	demo := len(os.Args) == 2 && os.Args[1] == "--demo"
 	if len(os.Args) > 1 && !demo {
 		fail("桌面版仅支持 --demo 参数。")
@@ -490,7 +491,6 @@ func main() {
 			Messages:                   messages,
 			WebviewUserDataPath:        filepath.Join(filepath.Dir(profile.Root), "webview", filepath.Base(profile.Root)),
 			WebviewGpuIsDisabled:       true,
-			AdditionalBrowserArguments: "--disable-extensions --disable-background-networking --js-flags=--max-old-space-size=96",
 		},
 		Bind: []any{desktop},
 		OnStartup: func(ctx context.Context) {

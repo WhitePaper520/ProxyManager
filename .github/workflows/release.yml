@@ -50,8 +50,11 @@ jobs:
           Push-Location src/Go
           go mod verify
           go test ./...
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           go build -trimpath -tags desktop,production,wv2runtime.error -ldflags "-s -w -H=windowsgui -X main.version=$ver -X main.commit=$sha" -o "$dist\ProxyManager.exe" ./cmd/proxymanager
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           go build -trimpath -tags desktop,production,wv2runtime.error -ldflags "-s -w -X main.version=$ver -X main.commit=$sha" -o "$dist\proxymanager-cli.exe" ./cmd/proxymanager-cli
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Pop-Location
 
           Copy-Item LICENSE, THIRD_PARTY_NOTICES.md -Destination $dist
