@@ -13,7 +13,7 @@ import (
 	"strings"
 )
 
-const Version = "0.1.0-beta.3"
+const Version = "0.1.0-beta.4"
 
 type Preset struct {
 	Name      string   `json:"name"`

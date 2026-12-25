@@ -90,8 +90,14 @@ func (s *Manager) connect(create bool) error {
 			return invalidDB
 		}
 		actual, e := filepath.EvalSymlinks(d)
-		if e != nil || !strings.EqualFold(filepath.Clean(actual), filepath.Clean(d)) {
+		if e != nil {
 			return invalidDB
+		}
+		if !strings.EqualFold(filepath.Clean(actual), filepath.Clean(d)) {
+			ai, ae := os.Stat(actual)
+			if ae != nil || !os.SameFile(info, ai) {
+				return invalidDB
+			}
 		}
 	}
 	files, e := os.ReadDir(path)

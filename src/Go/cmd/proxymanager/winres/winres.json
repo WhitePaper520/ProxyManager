@@ -41,12 +41,12 @@
             "Comments": "Local Clash shared-core proxy manager",
             "CompanyName": "ProxyManager",
             "FileDescription": "ProxyManager 本机代理分流管理",
-            "FileVersion": "0.1.0-beta.3",
+            "FileVersion": "0.1.0-beta.4",
             "InternalName": "ProxyManager",
             "LegalCopyright": "ProxyManager Contributors",
             "OriginalFilename": "ProxyManager.exe",
             "ProductName": "ProxyManager",
-            "ProductVersion": "0.1.0-beta.3"
+            "ProductVersion": "0.1.0-beta.4"
           }
         }
       }
