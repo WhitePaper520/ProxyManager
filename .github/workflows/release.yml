@@ -1,0 +1,72 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-x64:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: src/Go/go.mod
+          cache-dependency-path: src/Go/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: src/Frontend/package-lock.json
+      - name: Build frontend
+        working-directory: src/Frontend
+        shell: pwsh
+        env:
+          VITE_PM_DESKTOP: "1"
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build -- --outDir ../Go/cmd/proxymanager/assets
+      - name: Build Windows x64 binaries & package
+        shell: pwsh
+        env:
+          CGO_ENABLED: "0"
+          GOOS: windows
+          GOARCH: amd64
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $ver = $tag.TrimStart("v")
+          $sha = "${{ github.sha }}".Substring(0, 7)
+          $isPre = $tag.Contains("-")
+          "IS_PRERELEASE=$isPre" >> $env:GITHUB_ENV
+
+          $dist = Join-Path $env:RUNNER_TEMP "pm-release"
+          New-Item -ItemType Directory -Force -Path $dist | Out-Null
+
+          Push-Location src/Go
+          go mod verify
+          go test ./...
+          go build -trimpath -tags desktop,production,wv2runtime.error -ldflags "-s -w -H=windowsgui -X main.version=$ver -X main.commit=$sha" -o "$dist\ProxyManager.exe" ./cmd/proxymanager
+          go build -trimpath -tags desktop,production,wv2runtime.error -ldflags "-s -w -X main.version=$ver -X main.commit=$sha" -o "$dist\proxymanager-cli.exe" ./cmd/proxymanager-cli
+          Pop-Location
+
+          Copy-Item LICENSE, THIRD_PARTY_NOTICES.md -Destination $dist
+          $sums = @("ProxyManager.exe", "proxymanager-cli.exe") | ForEach-Object {
+            $h = (Get-FileHash (Join-Path $dist $_) -Algorithm SHA256).Hash.ToLower()
+            "$h  $_"
+          }
+          [System.IO.File]::WriteAllLines((Join-Path $dist "SHA256SUMS.txt"), $sums, (New-Object System.Text.UTF8Encoding($false)))
+
+          $zip = Join-Path $env:RUNNER_TEMP "proxymanager-desktop-win-x64.zip"
+          Compress-Archive -Path "$dist\*" -DestinationPath $zip -Force
+          "ZIP_PATH=$zip" >> $env:GITHUB_ENV
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          prerelease: ${{ env.IS_PRERELEASE == 'true' }}
+          generate_release_notes: true
+          files: ${{ env.ZIP_PATH }}

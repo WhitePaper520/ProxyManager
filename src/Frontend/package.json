@@ -1,0 +1,24 @@
+{
+  "name": "proxy-manager",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "test": "node ../../tests/smoke.mjs"
+  },
+  "dependencies": {
+    "lucide-vue-next": "0.555.0",
+    "naive-ui": "2.45.3",
+    "vue": "3.5.25"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@vitejs/plugin-vue": "^6.0.2",
+    "playwright": "^1.57.0",
+    "prettier": "^3.10.3",
+    "typescript": "~5.9.3",
+    "vite": "^7.3.0",
+    "vue-tsc": "^3.2.1"
+  }
+}

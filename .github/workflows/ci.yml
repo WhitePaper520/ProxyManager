@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  go-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: src/Go/go.mod
+          cache-dependency-path: src/Go/go.sum
+      - name: Verify modules, vet, and test
+        working-directory: src/Go
+        run: |
+          go mod verify
+          go vet ./...
+          go test ./...
+
+  frontend-and-build:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: src/Go/go.mod
+          cache-dependency-path: src/Go/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: src/Frontend/package-lock.json
+      - name: Build frontend and run offline UI tests
+        shell: pwsh
+        run: pwsh -NoProfile -File scripts/build-desktop.ps1 -FrontendOnly
+      - name: Cross-check Windows x64 compilation
+        working-directory: src/Go
+        shell: pwsh
+        env:
+          CGO_ENABLED: "0"
+          GOOS: windows
+          GOARCH: amd64
+        run: |
+          New-Item -ItemType Directory -Force -Path cmd/proxymanager/assets | Out-Null
+          Set-Location ../Frontend
+          $env:VITE_PM_DESKTOP = '1'
+          npm run build -- --outDir ../Go/cmd/proxymanager/assets
+          Set-Location ../Go
+          go build -trimpath -tags desktop,production,wv2runtime.error -ldflags "-s -w -H=windowsgui" -o "$env:RUNNER_TEMP\ProxyManager.exe" ./cmd/proxymanager
+          go build -trimpath -tags desktop,production,wv2runtime.error -ldflags "-s -w" -o "$env:RUNNER_TEMP\proxymanager-cli.exe" ./cmd/proxymanager-cli

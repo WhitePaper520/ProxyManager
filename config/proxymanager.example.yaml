@@ -1,0 +1,131 @@
+# ProxyManager 1.x 配置示例（所有键均为默认值，可只写需要覆盖的键）
+#
+# 位置与优先级（高 → 低）：
+#   1. --config <文件> 或环境变量 PM_CONFIG（指定后不再读取其他文件）
+#   2. %APPDATA%\ProxyManager\config.yaml（用户级）
+#   3. 程序目录 proxymanager.yaml（便携级）
+#   4. 内置默认（即本文件的值）
+# 另可用环境变量覆盖单项：PM_PORT、PM_DEMO_PORT、PM_DATA_DIR、PM_CLASH_HOME、PM_CLASH_SECRET，
+# 以及命令行 --port <端口>、--data-dir <目录>。
+# 未知键或越界值会拒绝启动；用 --check-config 校验、--print-config 查看合并结果（secret 打码）。
+version: 1
+
+server:
+  # 管理页监听端口（仅 127.0.0.1），--port 可覆盖
+  port: 17880
+  # --demo 演示模式端口
+  demoPort: 17980
+  # 配对码有效期（分钟）
+  pairingCodeTtlMinutes: 3
+  # 登录会话有效期（分钟），期间有请求会滑动续期
+  sessionMinutes: 30
+  # 每分钟配对尝试上限，超出返回 429
+  maxPairAttemptsPerMinute: 8
+  # 启动时自动打开浏览器；--no-open 可临时关闭
+  openBrowser: true
+
+storage:
+  # 留空 = %LOCALAPPDATA%\ProxyManager\live；相对路径以程序目录为基准
+  dataDir: ""
+  # 留空 = %LOCALAPPDATA%\ProxyManager\demo（测试可用 PM_TEST_DIR 覆盖）
+  demoDir: ""
+  # 历史版本保留数（1–50）
+  keepSnapshots: 10
+  # 操作记录保留条数（50–1000）
+  keepEvents: 300
+
+clash:
+  # 客户端类型：clash-verge-rev 会按默认目录推导；其他值必须填写 home
+  client: "clash-verge-rev"
+  # 留空 = 按 client 推导（Clash Verge Rev 为 %APPDATA%\io.github.clash-verge-rev.clash-verge-rev）
+  home: ""
+  # 运行时配置文件名
+  runtimeConfig: "clash-verge.yaml"
+  # 订阅索引文件名
+  profilesIndex: "profiles.yaml"
+  # 订阅档案目录名（相对 clash.home）
+  profilesDir: "profiles"
+  controller:
+    # 目前仅支持命名管道模式
+    mode: "pipe"
+    # 控制管道前缀，仅字母、数字、点、横线可出现在前缀之后
+    pipePrefix: "\\\\.\\pipe\\verge-mihomo-"
+    # 管道服务端进程名，用于确认管道归属
+    process: "verge-mihomo"
+    # 控制接口密钥；留空则读取运行时配置中的 secret。建议改用 PM_CLASH_SECRET
+    secret: ""
+  require:
+    # 主配置需为的模式（仅支持 rule）
+    mode: "rule"
+    # 主配置的 allow-lan 期望值（默认 false）
+    allowLan: false
+    # 存在进程规则时，要求主配置未关闭 find-process-mode
+    checkProcessMode: true
+
+feed:
+  # 订阅自动更新周期可选项（小时，0 表示仅手动）
+  allowedUpdateHours: [0, 6, 12, 24]
+  # 后台检查过期订阅的间隔（分钟）
+  pollMinutes: 15
+  # 拉取订阅时的 User-Agent
+  userAgent: "ProxyManager/1.0"
+  # 订阅体积上限（字节，65536–2097152）
+  maxBytes: 2097152
+  # 单个订阅可解析的节点上限（1–2000）
+  maxNodes: 2000
+
+managed:
+  # 托管策略组/节点的识别前缀；改动前请先在 Clash 中还原已应用的配置
+  groupPrefix: "SM·"
+  # 托管监听名与规则作用域前缀（小写字母、数字、下划线、横线）
+  listenerPrefix: "sm-in-"
+  # mihomo -t 校验使用的临时目录前缀
+  tempPrefix: "SM-Check-"
+
+reserved:
+  # 入口端口禁用列表（管理页/演示端口始终禁用，无需重复填写）
+  ports: [17880, 17890, 17980, 17990, 7897]
+  # 前端“添加端口”的起始建议端口
+  portsFrom: 17892
+  # 主订阅已有、无需加前缀即可引用的策略组名
+  groups: ["自动故障转移"]
+  # 无需加前缀的内置目标
+  directTargets: ["DIRECT", "REJECT"]
+
+apps:
+  # 界面“添加应用”的预设按钮：每个预设可包含 1–16 个 .exe 进程，点击后按进程逐条添加（最多 32 个预设）
+  # 例：- { name: "示例应用", processes: ["Foo.exe", "Bar.exe"] }
+  presets: []
+
+templates:
+  # 分流模板目录（相对程序目录，也可写绝对路径或 %VAR%）；留空则不启用模板。模板字段见 templates/README.md
+  dir: "templates"
+
+rules:
+  # 受保护域名后缀（小写）：TUN 规则不得命中这些域名及其子域
+  protectDomains: []
+
+probes:
+  connectivity:
+    # 连通性检测地址，需返回 okStatus 中的任一状态码
+    url: "https://www.gstatic.com/generate_204"
+    okStatus: [204]
+  ipInfo:
+    # 出口信息检测地址；format 为 text-kv 时按 key=value 逐行解析，json 时按 ipKey/regionKey 取字段
+    url: "https://www.cloudflare.com/cdn-cgi/trace"
+    format: "text-kv"
+    ipKey: "ip"
+    regionKey: "loc"
+  # 附加检测（按顺序执行，任一失败则判定该出口不可用）；可增删，最多 16 项
+  extra:
+    - { name: "Google 登录", url: "https://accounts.google.com/", okStatus: [200, 301, 302, 303, 307, 308] }
+  # 单项检测超时（秒）
+  timeoutSeconds: 10
+  # 节点测速地址
+  delayTestUrl: "https://www.gstatic.com/generate_204"
+
+security:
+  # 只读模式：仅允许查看、预览、测速与导出，禁用应用/还原/订阅与备份写入
+  readOnly: false
+  # 迁移包 PBKDF2 迭代次数（300000–5000000）
+  pbkdf2Iterations: 600000

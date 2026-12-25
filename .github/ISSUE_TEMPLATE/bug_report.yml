@@ -1,0 +1,43 @@
+name: 问题反馈
+description: 报告缺陷或兼容性问题（安全漏洞请勿在此提交，见 SECURITY.md）
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提交前请确认已移除真实节点、订阅链接、口令与密钥。
+  - type: input
+    id: version
+    attributes:
+      label: 版本
+      description: 可在「设置 → 外观与常规」底部查看版本号（例如 v0.1.0-beta.1）
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 环境
+      description: Windows 版本、Clash Verge Rev / Mihomo 版本；源码构建请注明 Go 与 Node.js 版本
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 从启动到出现问题的关键操作，包括涉及的功能页（运行概览 / 订阅与节点 / 分流配置 / 设置）
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: 预期结果与实际结果
+      description: 可粘贴界面错误提示原文
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 确认
+      options:
+        - label: 我已确认内容不含真实节点、订阅链接、口令或密钥
+          required: true

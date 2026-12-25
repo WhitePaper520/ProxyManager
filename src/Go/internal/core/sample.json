@@ -1,0 +1,97 @@
+{
+  "demo": true,
+  "revision": 0,
+  "installed": false,
+  "templates": [],
+  "locals": {},
+  "snapshots": [],
+  "imported": null,
+  "feeds": [
+    {
+      "id": "a",
+      "name": "示例订阅 A",
+      "kind": "file",
+      "enabled": true,
+      "nodes": [
+        {
+          "name": "示例节点",
+          "type": "mixed"
+        },
+        {
+          "name": "备用 1",
+          "type": "socks5"
+        }
+      ]
+    },
+    {
+      "id": "b",
+      "name": "示例订阅 B",
+      "kind": "file",
+      "enabled": true,
+      "nodes": [
+        {
+          "name": "示例节点",
+          "type": "mixed"
+        },
+        {
+          "name": "备用 2",
+          "type": "socks5"
+        }
+      ]
+    }
+  ],
+  "shared": {
+    "groups": [
+      {
+        "name": "工作",
+        "feed": "a",
+        "filter": "",
+        "node": "示例节点"
+      },
+      {
+        "name": "测试",
+        "feed": "b",
+        "filter": "",
+        "node": "示例节点"
+      }
+    ],
+    "ports": [
+      {
+        "name": "示例入口",
+        "port": 17891,
+        "group": "工作",
+        "split": true
+      }
+    ],
+    "rules": [
+      {
+        "port": 17891,
+        "kind": "DOMAIN-SUFFIX",
+        "value": "example.org",
+        "group": "测试",
+        "enabled": true
+      },
+      {
+        "port": 0,
+        "kind": "DOMAIN-SUFFIX",
+        "value": "example.org",
+        "group": "工作",
+        "enabled": true
+      },
+      {
+        "port": 0,
+        "kind": "DOMAIN",
+        "value": "disabled.example.org",
+        "group": "测试",
+        "enabled": false
+      }
+    ],
+    "apps": [
+      {
+        "process": "Example.exe",
+        "group": "工作",
+        "enabled": true
+      }
+    ]
+  }
+}

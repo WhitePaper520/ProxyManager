@@ -1,0 +1,4 @@
+# 仅用于演示解析，不提供网络连接
+proxies:
+  - {name: NodeA, type: http, server: example.invalid, port: 8443}
+  - {name: NodeB, type: http, server: example.invalid, port: 8080}

@@ -1,0 +1,65 @@
+[
+  {
+    "case": "default",
+    "port": 7897,
+    "owner": "external",
+    "allowEdit": false
+  },
+  {
+    "case": "split",
+    "port": 17891,
+    "host": "example.org",
+    "group": "测试",
+    "fallback": "工作"
+  },
+  {
+    "case": "external",
+    "port": 17897,
+    "owner": "external",
+    "allowEdit": false
+  },
+  {
+    "case": "tun",
+    "host": "example.org",
+    "group": "工作"
+  },
+  {
+    "case": "collision",
+    "node": "示例节点",
+    "feeds": [
+      "a",
+      "b"
+    ],
+    "distinct": true
+  },
+  {
+    "case": "overlap",
+    "process": "Example.exe",
+    "host": "example.org",
+    "inbound": "TUN",
+    "first": "process"
+  },
+  {
+    "case": "disabled",
+    "host": "disabled.example.org",
+    "emitExact": false
+  },
+  {
+    "case": "intranet",
+    "process": "Example.exe",
+    "host": "git.lan.invalid",
+    "base": "DIRECT",
+    "warn": true
+  },
+  {
+    "case": "custom-script",
+    "script": "function main(config) { config.mode = 'rule'; return config; }",
+    "allowOverwrite": false
+  },
+  {
+    "case": "occupied",
+    "port": 17891,
+    "foreignOwner": true,
+    "allowApply": false
+  }
+]
