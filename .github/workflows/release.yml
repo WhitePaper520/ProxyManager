@@ -30,7 +30,13 @@ jobs:
           VITE_PM_DESKTOP: "1"
         run: |
           npm ci --no-audit --no-fund
-          npm run build -- --outDir ../Go/cmd/proxymanager/assets
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm.cmd run build -- --outDir ../Go/cmd/proxymanager/assets --emptyOutDir
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $ui = '../Go/cmd/proxymanager/assets'
+          if (!(Test-Path "$ui/index.html" -PathType Leaf) -or !(Get-ChildItem "$ui/assets/*.js")) {
+            throw 'Missing desktop frontend assets'
+          }
       - name: Build Windows x64 binaries & package
         shell: pwsh
         env:
@@ -49,6 +55,7 @@ jobs:
 
           Push-Location src/Go
           go mod verify
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           go test ./...
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           go install github.com/tc-hib/go-winres@v0.3.3
@@ -63,6 +70,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Pop-Location
 
+          $exe = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes("$dist\ProxyManager.exe"))
+          if (!$exe.Contains('assets/index.html')) { throw 'Desktop executable lacks embedded index.html' }
           Copy-Item LICENSE, THIRD_PARTY_NOTICES.md -Destination $dist
           $sums = @("ProxyManager.exe", "proxymanager-cli.exe") | ForEach-Object {
             $h = (Get-FileHash (Join-Path $dist $_) -Algorithm SHA256).Hash.ToLower()
@@ -77,5 +86,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           prerelease: ${{ env.IS_PRERELEASE == 'true' }}
+          name: ProxyManager ${{ github.ref_name }}
           generate_release_notes: true
+          fail_on_unmatched_files: true
           files: ${{ env.ZIP_PATH }}
