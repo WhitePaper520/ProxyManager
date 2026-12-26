@@ -31,10 +31,16 @@ try {
       window.ops = [];
       let ready = mode !== "edit", saved = false;
       window.go = {main: {Desktop: {
-        State: async () => ({ demo, ready, fresh: !ready, root: "sample", core: { online: false }, history: [] }),
+        State: async () => ({ demo, ready, fresh: !ready, root: "sample", core: { online: mode === "edit" }, history: [] }),
         Command: async (raw) => {
           const q = JSON.parse(raw);
+          if (q.op === "shared-status") return {ports:[]};
           window.ops.push(q.op);
+          if (q.op === "shared-apply") {
+            window.applied = q;
+            if (window.failApply) throw Error("模拟加载失败");
+            return {ok:true};
+          }
           if (q.op === "pick-pack") return window.ops.filter(op => op === q.op).length === 1 ? null : {name:"example.pm.json",text:"{}"};
           if (q.op === "pick-yaml") return {name:"fixture.yml",text:"proxies: []"};
           if (q.op === "initialize") ready = true;
@@ -49,7 +55,7 @@ try {
         },
         List: async () => {
           window.reads++;
-          return saved ? {...sample,demo:false} : demo ? sample : { demo, feeds: [], shared: null, snapshots: [] };
+          return saved ? {...sample,demo:false,revision:7} : demo ? sample : { demo, feeds: [], shared: null, snapshots: [] };
         }
       }}};
     }, {mode, sample});
@@ -116,10 +122,24 @@ try {
         await page.getByText("放弃未保存的编辑？").waitFor();
         await page.locator(".n-dialog").getByText("取消",{exact:true}).click();
         await page.locator(".n-dialog").waitFor({state:"hidden"});
+        const submit = async () => {
+          await button("保存并应用").first().click();
+          await page.locator(".n-dialog").getByText("保存并应用", {exact:true}).click();
+        };
+        await page.evaluate(() => { window.failApply = true; });
+        await submit();
+        await page.getByText(/保存并应用未完成，模拟加载失败/).first().waitFor();
+        await rules.getByText("edited.example.org").waitFor();
+        await page.evaluate(() => { window.failApply = false; });
+        await submit();
+        await page.getByText("已保存并应用到 Clash", {exact:true}).first().waitFor();
+        const applied = await page.evaluate(() => window.applied);
+        assert.equal(applied.revision, 7);
+        assert.ok(applied.plan.rules.some(r => r.value === "edited.example.org"));
         // 简化保存流程：直接点「保存」即可保存到本机，无需强制先预览
         await button("保存").first().click();
         await page.waitForFunction(()=>window.reads>=3);
-        assert.deepEqual(await page.evaluate(()=>window.ops),["initialize","pick-pack","pick-pack","pick-yaml","preview","saveFeed","shared-save"]);
+        assert.deepEqual(await page.evaluate(()=>window.ops),["initialize","pick-pack","pick-pack","pick-yaml","preview","saveFeed","shared-apply","shared-apply","shared-save"]);
       }
       if (mode === "demo") {
         for (let i = 0; i < 20; i++) {

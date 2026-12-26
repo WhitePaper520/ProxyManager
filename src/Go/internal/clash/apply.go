@@ -251,7 +251,11 @@ func ApplyOrRevert(
 	if stripPrev == nil && deps.Force {
 		stripPrev = &core.Plan{}
 	}
-	candidateYAML, err := RenderYAML(files.RuntimeYAML, candidatePatch, stripPrev, cfg)
+	var legacy map[string]bool
+	if !rollback {
+		legacy = core.LegacyGlobalRules(prevPlan, nextPlan)
+	}
+	candidateYAML, err := renderYAML(files.RuntimeYAML, candidatePatch, stripPrev, cfg, legacy)
 	if err != nil {
 		return nil, err
 	}
@@ -264,7 +268,7 @@ func ApplyOrRevert(
 	if rollback {
 		afterScript = installed.Original
 	} else {
-		afterScript, err = RenderScript(patch, cfg)
+		afterScript, err = RenderScript(patch, cfg, legacy)
 		if err != nil {
 			return nil, err
 		}

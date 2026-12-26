@@ -59,6 +59,32 @@ type Plan struct {
 	Rules  []Rule  `json:"rules"`
 	Apps   []App   `json:"apps"`
 }
+// LegacyGlobalRules matches only old managed targets and exact plan entries.
+// Disabled entries must match too, so switching them off removes stale routes.
+func LegacyGlobalRules(plans ...*Plan) map[string]bool {
+	legacy := make(map[string]bool)
+	for _, plan := range plans {
+		if plan == nil {
+			continue
+		}
+		local := make(map[string]bool)
+		for _, group := range plan.Groups {
+			local[group.Name] = true
+		}
+		for _, app := range plan.Apps {
+			if local[app.Group] {
+				legacy["PROCESS-NAME,"+app.Process+",SM·"+app.Group] = true
+			}
+		}
+		for _, rule := range plan.Rules {
+			if rule.Port == 0 && local[rule.Group] {
+				legacy[fmt.Sprintf("AND,((IN-TYPE,TUN),(%s)),SM·%s", formatRuleCond(rule.Kind, rule.Value), rule.Group)] = true
+			}
+		}
+	}
+	return legacy
+}
+
 type Installation struct {
 	UID      string `json:"uid"`
 	Script   string `json:"script"`

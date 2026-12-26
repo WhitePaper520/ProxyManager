@@ -539,9 +539,10 @@ async function saveAndApply() {
     })) return;
   }
   run("正在保存并应用到 Clash", async () => {
-    await request("save", { plan: plan.value, source: preview.value?.token || "" });
+    // shared-apply commits the plan after a successful reload.
+    const draft = { plan: plan.value, revision: props.info.revision };
     try {
-      await request("apply", { source: preview.value?.token || "", plan: plan.value });
+      await request("apply", draft);
     } catch (e: any) {
       const msg = String(e?.message || "");
       if (msg.includes("检测到非空白扩展脚本") || msg.includes("已被外部修改")) {
@@ -551,14 +552,10 @@ async function saveAndApply() {
           confirmText: "备份并强制接管",
           danger: true,
         });
-        if (!forceOk) {
-          emit("updated");
-          return;
-        }
-        await request("apply", { source: preview.value?.token || "", plan: plan.value, force: true });
+        if (!forceOk) return;
+        await request("apply", { ...draft, force: true });
       } else {
-        emit("updated");
-        throw e;
+        throw Error("保存并应用未完成，" + msg);
       }
     }
     pushToast("已保存并应用到 Clash", "ok");
@@ -682,7 +679,7 @@ async function select(g: Group, e: Event) {
 
       </div>
 
-      <p v-if="desktop">离线编辑 · 仅保存到桌面资料库，不监听端口或加载 Clash。<span v-if="state.external?.length">外部保留端口 {{ state.external.join("、") }}</span></p>
+      <p v-if="desktop">「保存」仅更新本机方案。「保存并应用」会重载 Clash，成功后保存。<span v-if="state.external?.length">外部保留端口 {{ state.external.join("、") }}</span></p>
       <p v-else style="margin-top: 8px">
         共享 Clash 主进程，端口仅监听本机。保留主档案的规则和已有端口。订阅更新后请重新预览并应用。
       </p>

@@ -38,11 +38,12 @@ func Owned(inst *core.Installation, uid, path string, script []byte) bool {
 }
 
 // RenderScript produces the managed Clash Verge extension script for patch.
-func RenderScript(patch *core.PatchSet, cfg core.Config) ([]byte, error) {
+func RenderScript(patch *core.PatchSet, cfg core.Config, legacy map[string]bool) ([]byte, error) {
 	raw, err := json.Marshal(patch)
 	if err != nil {
 		return nil, err
 	}
+	old, _ := json.Marshal(legacy)
 	gp, _ := json.Marshal(cfg.Managed.Group)
 	lp, _ := json.Marshal(cfg.Managed.Listener)
 	src := fmt.Sprintf(`// Managed by ProxyManager
@@ -54,11 +55,12 @@ function main(config) {
   config.proxies = [...(config.proxies || []).filter((x) => !managed(x)), ...(p.nodes || [])];
   config["proxy-groups"] = [...(config["proxy-groups"] || []).filter((x) => !managed(x)), ...(p.groups || [])];
   config.listeners = [...(config.listeners || []).filter((x) => !managed(x)), ...(p.listeners || [])];
-  const rules = (config.rules || []).filter((r) => typeof r === "string" && !r.includes(lp) && !r.includes("," + gp));
+  const legacy = %s || {};
+  const rules = (config.rules || []).filter((r) => typeof r === "string" && legacy[r] !== true && !r.includes(lp) && !r.includes("," + gp));
   config.rules = [...(p.rules || []), ...rules];
   return config;
 }
-`, string(raw), string(gp), string(lp))
+`, string(raw), string(gp), string(lp), string(old))
 	return []byte(src), nil
 }
 
@@ -115,6 +117,10 @@ func filterOutManaged(items []map[string]any, cfg core.Config, prev *core.Plan) 
 
 // RenderYAML merges patch into runtimeYAML after validating core invariants.
 func RenderYAML(runtimeYAML string, patch *core.PatchSet, prev *core.Plan, cfg core.Config) (string, error) {
+	return renderYAML(runtimeYAML, patch, prev, cfg, core.LegacyGlobalRules(prev))
+}
+
+func renderYAML(runtimeYAML string, patch *core.PatchSet, prev *core.Plan, cfg core.Config, legacy map[string]bool) (string, error) {
 	var root map[string]any
 	if err := yaml.Unmarshal([]byte(runtimeYAML), &root); err != nil || root == nil {
 		return "", errors.New("运行时配置 YAML 解析失败")
@@ -158,7 +164,7 @@ func RenderYAML(runtimeYAML string, patch *core.PatchSet, prev *core.Plan, cfg c
 			if !ok {
 				continue
 			}
-			skip := false
+			skip := legacy[s]
 			if prev != nil {
 				if strings.Contains(s, cfg.Managed.Listener) || strings.Contains(s, ","+cfg.Managed.Group) {
 					skip = true

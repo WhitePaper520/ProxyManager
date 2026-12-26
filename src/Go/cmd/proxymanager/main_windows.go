@@ -28,7 +28,7 @@ import (
 )
 
 var (
-	version = "0.1.0-beta.5"
+	version = "0.1.0-beta.6"
 	commit  = "dev"
 )
 
@@ -306,7 +306,7 @@ func (d *Desktop) handleClashOp(q core.Request) (any, error) {
 			return nil, err
 		}
 		if err := d.manager.CommitInstall(q.Revision, nextPlan, inst); err != nil {
-			return nil, err
+			return nil, errors.New("Clash 已重载，但本机方案保存失败，请核对运行状态。" + err.Error())
 		}
 		return map[string]any{"ok": true}, nil
 	}

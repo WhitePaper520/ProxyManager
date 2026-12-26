@@ -61,6 +61,40 @@ func TestRuleParity(t *testing.T) {
 		}
 	}
 }
+func TestApplyCommitsOneRevision(t *testing.T) {
+	p, _ := Resolve(t.TempDir(), false)
+	s := Open(p, Defaults())
+	defer s.Close()
+	if _, err := s.Command(Request{Op: "initialize"}); err != nil {
+		t.Fatal(err)
+	}
+	preview, err := s.Command(Request{Op: "preview", Kind: "file", Name: "test", Enabled: true, Source: fixture})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.Command(Request{Op: "saveFeed", Node: preview.(Result)["hash"].(string)}); err != nil {
+		t.Fatal(err)
+	}
+	q := Request{Op: "shared-apply", Revision: s.cat.Revision, Plan: &Plan{
+		Groups: []Group{{Name: "组", Feed: s.cat.Feeds[0].ID, Node: "示例节点"}},
+	}}
+	if _, _, err = s.ValidateDraft(q); err != nil {
+		t.Fatal(err)
+	}
+	if s.cat.Shared != nil || s.cat.Revision != q.Revision {
+		t.Fatal("validation persisted a draft")
+	}
+	if err = s.CommitInstall(q.Revision, q.Plan, &Installation{}); err != nil {
+		t.Fatal(err)
+	}
+	if s.cat.Revision != q.Revision+1 || s.cat.Shared != q.Plan {
+		t.Fatal("expected one commit")
+	}
+	if _, _, err = s.ValidateDraft(q); err != stale {
+		t.Fatal("old revision accepted")
+	}
+}
+
 func TestCatalogLifecycle(t *testing.T) {
 	c := Defaults()
 	p, _ := Resolve(t.TempDir(), false)

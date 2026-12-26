@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, fix/beta6-save-apply]
   pull_request:
 
 permissions:
@@ -55,5 +55,20 @@ jobs:
           $env:VITE_PM_DESKTOP = '1'
           npm run build -- --outDir ../Go/cmd/proxymanager/assets
           Set-Location ../Go
-          go build -trimpath -tags desktop,production,wv2runtime.error -ldflags "-s -w -H=windowsgui" -o "$env:RUNNER_TEMP\ProxyManager.exe" ./cmd/proxymanager
+          go install github.com/tc-hib/go-winres@v0.3.3
+          Push-Location cmd/proxymanager
+          go-winres make --in winres/winres.json --arch amd64
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Pop-Location
+          go build -trimpath -tags desktop,production,wv2runtime.error -ldflags "-s -w -H=windowsgui -X main.commit=$env:GITHUB_SHA" -o "$env:RUNNER_TEMP\ProxyManager.exe" ./cmd/proxymanager
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           go build -trimpath -tags desktop,production,wv2runtime.error -ldflags "-s -w" -o "$env:RUNNER_TEMP\proxymanager-cli.exe" ./cmd/proxymanager-cli
+      - name: Upload Windows validation binaries
+        if: github.ref == 'refs/heads/fix/beta6-save-apply'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ProxyManager-beta6-windows-x64
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/ProxyManager.exe
+            ${{ runner.temp }}/proxymanager-cli.exe

@@ -289,3 +289,31 @@ func TestParseConnectionsAndBatchDelay(t *testing.T) {
 		t.Fatalf("unexpected batch delay results: %+v", items)
 	}
 }
+
+func TestLegacyGlobalRules(t *testing.T) {
+	plan := &core.Plan{
+		Groups: []core.Group{{Name: "工作"}},
+		Apps:   []core.App{{Group: "工作", Process: "app.exe"}},
+		Rules: []core.Rule{
+			{Group: "工作", Kind: "DOMAIN", Value: "off.example"},
+			{Group: "工作", Kind: "DOMAIN", Value: "port.example", Port: 17891},
+		},
+	}
+	old := []string{"PROCESS-NAME,app.exe,SM·工作", "AND,((IN-TYPE,TUN),(DOMAIN,off.example)),SM·工作"}
+	keep := []string{"PROCESS-NAME,other.exe,SM·工作", "PROCESS-NAME,app.exe,SM·其他", "AND,((IN-TYPE,TUN),(DOMAIN,port.example)),SM·工作", "IN-NAME,custom,SM·工作"}
+	input := strings.Replace(baseYAML, "  - MATCH", "  - "+strings.Join(append(old, keep...), "\n  - ")+"\n  - MATCH", 1)
+	out, err := RenderYAML(input, &core.PatchSet{}, plan, core.Defaults())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, rule := range old {
+		if strings.Contains(out, rule) {
+			t.Fatalf("disabled rule survived: %s", rule)
+		}
+	}
+	for _, rule := range keep {
+		if !strings.Contains(out, rule) {
+			t.Fatalf("unrelated rule removed: %s", rule)
+		}
+	}
+}

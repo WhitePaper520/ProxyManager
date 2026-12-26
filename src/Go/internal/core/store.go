@@ -36,7 +36,7 @@ type Manager struct {
 type Result = map[string]any
 
 var invalidDB = errors.New("目录非空或资料库无效，已停止初始化，请核对数据目录")
-var stale = errors.New("配置已变化或预览已过期，请刷新后重试")
+var stale = errors.New("本机配置已变化，请刷新后重试")
 
 func Open(p Profile, c Config) *Manager {
 	s := &Manager{profile: p, cfg: c}
@@ -289,7 +289,7 @@ func (s *Manager) Command(q Request) (any, error) {
 		var f Feed
 		if q.Node != "" {
 			if s.pending == nil || s.token == "" || s.token != q.Node || time.Now().After(s.expiry) || ((q.ID == "" && slices.ContainsFunc(next.Feeds, func(x Feed) bool { return x.ID == s.pending.ID })) || (q.ID != "" && (idx < 0 || s.pending.ID != q.ID))) {
-				return nil, stale
+				return nil, errors.New("订阅预览已失效，请重新解析预览")
 			}
 			f = *s.pending
 		} else {
