@@ -41,7 +41,21 @@ jobs:
           cache-dependency-path: src/Frontend/package-lock.json
       - name: Build frontend and run offline UI tests
         shell: pwsh
-        run: pwsh -NoProfile -File scripts/build-desktop.ps1 -FrontendOnly
+        working-directory: src
+        env:
+          VITE_PM_DESKTOP: "1"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Push-Location Frontend
+          npm.cmd ci --no-audit --no-fund --prefer-offline
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm.cmd run build -- --outDir ../Go/cmd/proxymanager/assets --emptyOutDir
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Pop-Location
+          New-Item -ItemType Directory -Force tests | Out-Null
+          Copy-Item ../tests/desktop.mjs tests/
+          node tests/desktop.mjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Cross-check Windows x64 compilation
         working-directory: src/Go
         shell: pwsh
@@ -50,18 +64,21 @@ jobs:
           GOOS: windows
           GOARCH: amd64
         run: |
-          New-Item -ItemType Directory -Force -Path cmd/proxymanager/assets | Out-Null
-          Set-Location ../Frontend
-          $env:VITE_PM_DESKTOP = '1'
-          npm run build -- --outDir ../Go/cmd/proxymanager/assets
-          Set-Location ../Go
+          $ErrorActionPreference = 'Stop'
+          $ui = 'cmd/proxymanager/assets'
+          if (!(Test-Path "$ui/index.html" -PathType Leaf) -or !(Get-ChildItem "$ui/assets/*.js")) {
+            throw 'Missing desktop frontend assets'
+          }
           go install github.com/tc-hib/go-winres@v0.3.3
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Push-Location cmd/proxymanager
           go-winres make --in winres/winres.json --arch amd64
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Pop-Location
           go build -trimpath -tags desktop,production,wv2runtime.error -ldflags "-s -w -H=windowsgui -X main.commit=$env:GITHUB_SHA" -o "$env:RUNNER_TEMP\ProxyManager.exe" ./cmd/proxymanager
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $exe = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes("$env:RUNNER_TEMP\ProxyManager.exe"))
+          if (!$exe.Contains('assets/index.html')) { throw 'Desktop executable lacks embedded index.html' }
           go build -trimpath -tags desktop,production,wv2runtime.error -ldflags "-s -w" -o "$env:RUNNER_TEMP\proxymanager-cli.exe" ./cmd/proxymanager-cli
       - name: Upload Windows validation binaries
         if: github.ref == 'refs/heads/fix/beta6-save-apply'
